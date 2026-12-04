@@ -11,6 +11,7 @@ const PILAR_URL = process.env.NEXT_PUBLIC_PILAR_URL || "https://pilar.byfust.com
 const VIGAS_URL = process.env.NEXT_PUBLIC_VIGAS_URL || "https://by-vigas.vercel.app";
 const LINHA_URL = process.env.NEXT_PUBLIC_LINHA_URL || "https://linha.byfust.com.br";
 const RADIER_URL = process.env.NEXT_PUBLIC_RADIER_URL || "https://radier.byfust.com.br";
+const CHUMBADOR_URL = process.env.NEXT_PUBLIC_CHUMBADOR_URL || "https://chumbador.byfust.com.br";
 
 // Emails com acesso antecipado (beta testers)
 const BETA_EMAILS = [
@@ -79,6 +80,13 @@ function getModuleConfig(userEmail: string): ModuleCard[] {
       description: "Radier estaqueado de tanque",
       url: isBetaTester ? RADIER_URL : null,
       beta: true,
+    },
+    {
+      key: "chumbador",
+      name: "BY.CHUMBADOR",
+      description: "Placa de base e chumbadores de pilar metálico",
+      // So beta testers ate o app subir na Vercel e o domínio existir.
+      url: isBetaTester ? CHUMBADOR_URL : null,
     },
   ];
 }

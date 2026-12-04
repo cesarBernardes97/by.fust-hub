@@ -73,6 +73,13 @@ describe("moduleFromSubscription", () => {
     assert.deepEqual(modulesToPersist("radier"), []);
   });
 
+  it("reconhece module = chumbador e nao grava (webhook proprio do app)", () => {
+    const sub = assinatura({ id: "prod_chumbador", metadata: { module: "chumbador" } });
+    assert.equal(moduleFromSubscription(sub), "chumbador");
+    assert.deepEqual(modulesToPersist("chumbador"), []);
+    assert.equal(modulesToPersist("all").includes("chumbador"), false);
+  });
+
   it("grava o modulo quando a metadata do produto diz qual e", () => {
     const sub = assinatura({ id: "prod_blocos", metadata: { module: " Blocos " } });
     assert.equal(moduleFromSubscription(sub), "blocos");

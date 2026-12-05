@@ -4,6 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { logout } from "@/app/auth/actions";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+
+// Three.js so no navegador: a maquete nao entra no HTML do servidor
+const MaqueteModulo = dynamic(
+  () => import("@/components/modulos/maquete-modulo").then((m) => m.MaqueteModulo),
+  { ssr: false },
+);
 
 const BLOCOS_URL = process.env.NEXT_PUBLIC_BLOCOS_URL || "https://blocos.byfust.com.br";
 const GEOTECH_URL = process.env.NEXT_PUBLIC_GEOTECH_URL || "https://geotech.byfust.com.br";
@@ -42,62 +49,53 @@ interface ModuleCard {
   beta?: boolean;
 }
 
-function getModuleConfig(userEmail: string): ModuleCard[] {
+interface ModuleGroup {
+  titulo: string;
+  mods: ModuleCard[];
+}
+
+/** Modulos por familia, tres por linha (aprovado pelo Cesar em 05/12/2026). */
+function getModuleGroups(userEmail: string): ModuleGroup[] {
   const isBetaTester = BETA_EMAILS.includes(userEmail);
   return [
     {
-      key: "blocos",
-      name: "BY.BLOCOS",
-      description: "Blocos de coroamento sobre estacas",
-      url: BLOCOS_URL,
+      titulo: "Estruturas de concreto",
+      mods: [
+        { key: "blocos", name: "BY.BLOCOS", description: "Blocos de coroamento sobre estacas", url: BLOCOS_URL },
+        { key: "pilar", name: "BY.PILAR", description: "Pilares de concreto armado", url: isBetaTester ? PILAR_URL : null },
+        { key: "vigas", name: "BY.VIGAS", description: "Vigas de concreto armado e protendido", url: isBetaTester ? VIGAS_URL : null },
+      ],
     },
     {
-      key: "geotech",
-      name: "BY.GEOTECH",
-      description: "Capacidade de carga de estacas",
-      url: GEOTECH_URL,
+      titulo: "Soluções geotécnicas",
+      mods: [
+        { key: "geotech", name: "BY.GEOTECH", description: "Capacidade de carga de estacas", url: GEOTECH_URL },
+        { key: "radier", name: "BY.RADIER", description: "Radier estaqueado de tanque", url: isBetaTester ? RADIER_URL : null, beta: true },
+        // Sem app publicado ainda: so o card.
+        { key: "sapatas", name: "BY.SAPATAS", description: "Sapatas isoladas e de divisa", url: null },
+      ],
     },
     {
-      key: "vigas",
-      name: "BY.VIGAS",
-      description: "Vigas de concreto armado",
-      url: isBetaTester ? VIGAS_URL : null,
+      titulo: "Obras especiais",
+      mods: [
+        // Sem app publicado ainda: so o card.
+        { key: "apoios", name: "BY.APOIOS", description: "Aparelhos de apoio de neoprene fretado", url: null },
+        // So beta testers ate as chaves do Supabase entrarem na Vercel.
+        { key: "reservatorios", name: "BY.RESERVATÓRIOS", description: "Reservatórios de concreto armado enterrados e elevados", url: isBetaTester ? RESERVATORIOS_URL : null },
+      ],
     },
     {
-      key: "pilar",
-      name: "BY.PILAR",
-      description: "Pilares de concreto armado",
-      url: isBetaTester ? PILAR_URL : null,
-    },
-    {
-      key: "linha",
-      name: "BY.LINHA",
-      description: "Linhas de vida horizontais",
-      url: isBetaTester ? LINHA_URL : null,
-    },
-    {
-      key: "radier",
-      name: "BY.RADIER",
-      description: "Radier estaqueado de tanque",
-      url: isBetaTester ? RADIER_URL : null,
-      beta: true,
-    },
-    {
-      key: "chumbador",
-      name: "BY.CHUMBADOR",
-      description: "Placa de base e chumbadores de pilar metálico",
-      // So beta testers ate o app subir na Vercel e o domínio existir.
-      url: isBetaTester ? CHUMBADOR_URL : null,
-    },
-    {
-      key: "reservatorios",
-      name: "BY.RESERVATÓRIOS",
-      description: "Reservatórios de concreto armado enterrados e elevados",
-      // So beta testers ate as chaves do Supabase entrarem na Vercel.
-      url: isBetaTester ? RESERVATORIOS_URL : null,
+      titulo: "Aço e ancoragens",
+      mods: [
+        { key: "linha", name: "BY.LINHA", description: "Linhas de vida horizontais", url: isBetaTester ? LINHA_URL : null },
+        // So beta testers ate o app subir na Vercel e o domínio existir.
+        { key: "chumbador", name: "BY.CHUMBADOR", description: "Placa de base e chumbadores de pilar metálico", url: isBetaTester ? CHUMBADOR_URL : null },
+      ],
     },
   ];
 }
+
+const SELO = "inline-flex items-center gap-1.5 text-[12px] font-medium rounded-md px-2 py-[3px] whitespace-nowrap";
 
 export function PainelContent({ user, modules, redemption }: Props) {
   const router = useRouter();
@@ -265,75 +263,96 @@ export function PainelContent({ user, modules, redemption }: Props) {
           </div>
         )}
 
-        {/* Module cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {getModuleConfig(user.email).map((mod) => {
-            const sub = modules[mod.key];
-            const isPro = sub?.plan_type === "pro" && sub?.status === "active";
-            const isAvailable = mod.url !== null;
+        {/* Module cards: por familia, no padrao do card da Mesa, com a maquete 3D de cada modulo */}
+        {getModuleGroups(user.email).map((grupo, gi) => (
+          <section key={grupo.titulo} className={gi ? "mt-8" : ""}>
+            <h2 className="font-sans text-[13px] font-medium tracking-[0.02em] text-muted-foreground mb-3">
+              {grupo.titulo}
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {grupo.mods.map((mod) => {
+                const sub = modules[mod.key];
+                const isPro = sub?.plan_type === "pro" && sub?.status === "active";
+                const isAvailable = mod.url !== null;
+                const status = isPro
+                  ? sub?.current_period_end
+                    ? `Plano PRO, renova em ${new Date(sub.current_period_end).toLocaleDateString("pt-BR")}`
+                    : "Plano PRO ativo"
+                  : !isAvailable
+                    ? "Disponível em breve"
+                    : mod.beta
+                      ? "Beta fechado, acesso liberado"
+                      : "Upgrade disponível";
+                const statusUp = isAvailable && !isPro && !mod.beta;
 
-            return (
-              <div
-                key={mod.key}
-                className={`rounded-xl border bg-card p-6 transition-all ${
-                  isAvailable ? "border-white/[0.06]" : "border-white/[0.04] opacity-50"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-lg font-black tracking-tight text-card-foreground">{mod.name}</h3>
-                  <div className="flex items-center gap-1.5">
-                    {mod.beta && isAvailable && (
-                      <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">
-                        BETA
+                const linha = (
+                  <>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] font-medium text-card-foreground">{mod.description}</div>
+                      <div className={`text-[12.5px] ${statusUp ? "text-primary font-medium" : "text-muted-foreground"}`}>
+                        {/* TODO: link para payment quando preços definidos */}
+                        {status}
+                      </div>
+                    </div>
+                    {isAvailable && (
+                      <span className="rounded-lg bg-primary px-3.5 py-[7px] text-[13px] font-medium text-black whitespace-nowrap">
+                        Acessar
                       </span>
                     )}
-                    {isPro ? (
-                      <span className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                        PRO
-                      </span>
-                    ) : isAvailable ? (
-                      <span className="text-[11px] font-semibold text-muted-foreground bg-white/[0.04] px-2 py-0.5 rounded">
-                        FREE
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-semibold text-white/30">Em breve</span>
+                    {isAvailable && (
+                      <svg className="w-4 h-4 flex-none text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
                     )}
-                  </div>
-                </div>
+                  </>
+                );
 
-                <p className="text-sm text-muted-foreground mb-5">{mod.description}</p>
-
-                {sub?.current_period_end && isPro && (
-                  <p className="text-[11px] text-muted-foreground/60 mb-4">
-                    Renova em {new Date(sub.current_period_end).toLocaleDateString("pt-BR")}
-                  </p>
-                )}
-
-                <div className="flex items-center gap-3">
-                  {isAvailable && mod.url ? (
-                    <a
-                      href={mod.url}
-                      className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-black transition-all hover:brightness-110 active:scale-[0.97]"
-                    >
-                      Acessar
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
-                    </a>
-                  ) : (
-                    <span className="text-sm text-muted-foreground/40">Disponível em breve</span>
-                  )}
-
-                  {isAvailable && !isPro && !mod.beta && (
-                    <span className="text-[13px] text-primary font-medium">
-                      {/* TODO: link para payment quando preços definidos */}
-                      Upgrade disponível
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                return (
+                  <article
+                    key={mod.key}
+                    className="font-sans rounded-[22px] overflow-hidden bg-card shadow-[0_1px_2px_rgba(0,0,0,.4),0_14px_36px_-18px_rgba(0,0,0,.8)]"
+                  >
+                    <div className="relative h-[250px] bg-gradient-to-b from-[#1c1c21] to-[#0e0e11]">
+                      <MaqueteModulo tipo={mod.key} />
+                      <div className="pointer-events-none absolute left-5 right-5 top-4 flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-[12px] text-muted-foreground">Módulo</div>
+                          <h3 className="text-[22px] font-medium leading-tight tracking-[-0.01em] text-card-foreground">{mod.name}</h3>
+                        </div>
+                        <div className="flex gap-1.5">
+                          {(mod.beta || !isAvailable) && (
+                            <span className={`${SELO} text-amber-400 bg-amber-500/[0.14]`}>
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                              {isAvailable ? "BETA" : "EM BREVE"}
+                            </span>
+                          )}
+                          {isPro ? (
+                            <span className={`${SELO} text-emerald-400 bg-emerald-500/[0.14]`}>
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                              PRO
+                            </span>
+                          ) : isAvailable && !mod.beta ? (
+                            <span className={`${SELO} text-muted-foreground bg-white/[0.06]`}>
+                              <span className="w-1.5 h-1.5 rounded-full border border-muted-foreground" />
+                              FREE
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="px-5 py-3">
+                      {isAvailable && mod.url ? (
+                        <a href={mod.url} className="-mx-2 flex items-center gap-3 rounded-[10px] px-2 py-3 transition-colors hover:bg-[#1d1d21]">
+                          {linha}
+                        </a>
+                      ) : (
+                        <div className="-mx-2 flex items-center gap-3 px-2 py-3">{linha}</div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </main>
     </>
   );

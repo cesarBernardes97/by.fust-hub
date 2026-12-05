@@ -140,9 +140,9 @@ export async function findUserByEmail(email: string): Promise<string | undefined
 /**
  * Modulos que o hub reconhece em `metadata.module` do produto no Stripe.
  * Espelha a CHECK `module_subscriptions_module_check` do banco (blocos,
- * geotech, vigas, pilar, radier, chumbador): gravar fora dessa lista morre com 23514.
+ * geotech, vigas, pilar, radier, chumbador, reservatorios): gravar fora dessa lista morre com 23514.
  */
-export const KNOWN_MODULES = ["blocos", "geotech", "vigas", "pilar", "radier", "chumbador"] as const;
+export const KNOWN_MODULES = ["blocos", "geotech", "vigas", "pilar", "radier", "chumbador", "reservatorios"] as const;
 
 /**
  * Modulos que tem webhook proprio e gravam a propria assinatura. O hub
@@ -150,7 +150,7 @@ export const KNOWN_MODULES = ["blocos", "geotech", "vigas", "pilar", "radier", "
  * o BY.RADIER esta em beta fechado e a assinatura dele e cortesia; o
  * BY.CHUMBADOR grava a assinatura no webhook dele (api/stripe/webhook).
  */
-export const MODULES_WITH_OWN_WEBHOOK: readonly string[] = ["radier", "chumbador"];
+export const MODULES_WITH_OWN_WEBHOOK: readonly string[] = ["radier", "chumbador", "reservatorios"];
 
 /** Modulos cobertos pelo plano "all". O radier, em beta fechado, fica fora. */
 export const ALL_MODULES = ["blocos", "geotech"] as const;

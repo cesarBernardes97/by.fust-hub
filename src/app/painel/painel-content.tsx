@@ -12,6 +12,7 @@ const VIGAS_URL = process.env.NEXT_PUBLIC_VIGAS_URL || "https://by-vigas.vercel.
 const LINHA_URL = process.env.NEXT_PUBLIC_LINHA_URL || "https://linha.byfust.com.br";
 const RADIER_URL = process.env.NEXT_PUBLIC_RADIER_URL || "https://radier.byfust.com.br";
 const CHUMBADOR_URL = process.env.NEXT_PUBLIC_CHUMBADOR_URL || "https://chumbador.byfust.com.br";
+const RESERVATORIOS_URL = process.env.NEXT_PUBLIC_RESERVATORIOS_URL || "https://reservatorios.byfust.com.br";
 
 // Emails com acesso antecipado (beta testers)
 const BETA_EMAILS = [
@@ -87,6 +88,13 @@ function getModuleConfig(userEmail: string): ModuleCard[] {
       description: "Placa de base e chumbadores de pilar metálico",
       // So beta testers ate o app subir na Vercel e o domínio existir.
       url: isBetaTester ? CHUMBADOR_URL : null,
+    },
+    {
+      key: "reservatorios",
+      name: "BY.RESERVATÓRIOS",
+      description: "Reservatórios de concreto armado enterrados e elevados",
+      // So beta testers ate as chaves do Supabase entrarem na Vercel.
+      url: isBetaTester ? RESERVATORIOS_URL : null,
     },
   ];
 }

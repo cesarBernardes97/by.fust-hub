@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import * as THREE from "three";
 
-export function HeroVisual() {
+/** `planta` e `corte`: desenhos próprios para as fases da planta e do corte (no lugar do Voronoi em canvas e do corte genérico). */
+export function HeroVisual({ className = "hero-visual-container hidden lg:block", comeca3d = false, planta, corte }: { className?: string; comeca3d?: boolean; planta?: ReactNode; corte?: ReactNode } = {}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasPlantaRef = useRef<HTMLCanvasElement>(null);
+  const plantaBoxRef = useRef<HTMLDivElement>(null);
   const svgCorteRef = useRef<SVGSVGElement>(null);
+  const corteBoxRef = useRef<HTMLDivElement>(null);
   const canvas3DRef = useRef<HTMLCanvasElement>(null);
 
   // ── PHASE 1: Voronoi Planta ──
@@ -238,12 +241,12 @@ export function HeroVisual() {
   // ── PHASE 2+3: Cross-fade controller + Three.js 3D ──
   useEffect(() => {
     const canvas = canvas3DRef.current;
-    const svgPlanta = canvasPlantaRef.current;
-    const svgCorte = svgCorteRef.current;
+    const svgPlanta = plantaBoxRef.current ?? canvasPlantaRef.current;
+    const svgCorte = corteBoxRef.current ?? svgCorteRef.current;
     const container = containerRef.current;
     if (!canvas || !svgPlanta || !svgCorte || !container) return;
 
-    const pl = svgPlanta as HTMLCanvasElement;
+    const pl = svgPlanta as HTMLElement;
     const co = svgCorte as unknown as HTMLElement;
     const cv3 = canvas;
 
@@ -400,7 +403,9 @@ export function HeroVisual() {
     function animate(timestamp: number) {
       animId = requestAnimationFrame(animate);
       if (!startTime) startTime = timestamp;
-      const elapsed = (timestamp - startTime) / 1000;
+      // comeca3d: abre já no 3D (depois da planta e do corte) e segue o ciclo normal
+      const inicio = comeca3d ? phases.plantaShow + phases.plantaFadeOut + phases.corteShow + phases.corteFadeOut : 0;
+      const elapsed = (timestamp - startTime) / 1000 + inicio;
       const t = elapsed % loopDuration;
 
       const t1 = phases.plantaShow;
@@ -463,11 +468,18 @@ export function HeroVisual() {
   }, []);
 
   return (
-    <div ref={containerRef} className="hero-visual-container hidden lg:block">
+    <div ref={containerRef} className={className}>
       {/* Phase 1: Voronoi Planta */}
-      <canvas ref={canvasPlantaRef} className="absolute inset-0 w-full h-full block" style={{ transition: "opacity 0.8s ease" }} />
+      {planta ? (
+        <div ref={plantaBoxRef} className="absolute inset-0" style={{ transition: "opacity 0.8s ease", opacity: comeca3d ? 0 : 1 }}>{planta}</div>
+      ) : (
+        <canvas ref={canvasPlantaRef} className="absolute inset-0 w-full h-full block" style={{ transition: "opacity 0.8s ease", opacity: comeca3d ? 0 : 1 }} />
+      )}
 
-      {/* Phase 2: Corte SVG */}
+      {/* Phase 2: Corte */}
+      {corte ? (
+        <div ref={corteBoxRef} className="absolute inset-0" style={{ opacity: 0, transition: "opacity 0.8s ease", pointerEvents: "none" }}>{corte}</div>
+      ) : (
       <svg ref={svgCorteRef} className="absolute inset-0 w-full h-full" viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg" style={{ opacity: 0, transition: "opacity 0.8s ease", padding: "5%", pointerEvents: "none" }}>
         <rect x="60" y="120" width="380" height="250" rx="3" fill="none" stroke="#f5820d" strokeWidth="1.5" opacity="0.25" strokeDasharray="6 3" />
         <rect x="210" y="40" width="80" height="80" rx="2" fill="rgba(245,130,13,0.1)" stroke="#f5820d" strokeWidth="1.5" />
@@ -501,12 +513,13 @@ export function HeroVisual() {
         <line x1="115" y1="475" x2="385" y2="475" stroke="rgba(255,255,255,0.2)" strokeWidth="0.5" />
         <line x1="115" y1="470" x2="115" y2="480" stroke="rgba(255,255,255,0.2)" strokeWidth="0.5" />
         <line x1="385" y1="470" x2="385" y2="480" stroke="rgba(255,255,255,0.2)" strokeWidth="0.5" />
-        <text x="250" y="492" fontFamily="IBM Plex Mono" fontSize="10" fill="rgba(255,255,255,0.25)" textAnchor="middle">ℓ = 2.40 m</text>
+        <text x="250" y="492" fontFamily="IBM Plex Mono" fontSize="10" fill="rgba(255,255,255,0.25)" textAnchor="middle">ℓ = 2,40 m</text>
         <text x="30" y="22" fontFamily="IBM Plex Mono" fontSize="11" fill="rgba(255,255,255,0.2)" letterSpacing="0.15em">CORTE A-A</text>
       </svg>
+      )}
 
       {/* Phase 3: Three.js 3D */}
-      <canvas ref={canvas3DRef} className="absolute inset-0 w-full h-full block" style={{ opacity: 0, transition: "opacity 0.8s ease", cursor: "grab" }} />
+      <canvas ref={canvas3DRef} className="absolute inset-0 w-full h-full block" style={{ opacity: comeca3d ? 1 : 0, transition: "opacity 0.8s ease", cursor: "grab" }} />
     </div>
   );
 }

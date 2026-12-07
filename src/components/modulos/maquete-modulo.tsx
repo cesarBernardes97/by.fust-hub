@@ -17,7 +17,8 @@ function laco() {
 }
 
 /** Maquete 3D animada do card de modulo. Arrastar gira; sem zoom nem pan. */
-export function MaqueteModulo({ tipo }: { tipo: string }) {
+/** `placa`: cor da base sob a maquete (no tema claro do site a base escura pesa). */
+export function MaqueteModulo({ tipo, placa }: { tipo: string; placa?: number }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,7 +46,9 @@ export function MaqueteModulo({ tipo }: { tipo: string }) {
     const fill = new THREE.DirectionalLight(0xffffff, PAL.fill * Math.PI);
     fill.position.set(-10, 6, -8);
     sc.add(fill);
-    caixa(sc, 24, 0.5, 9, "placa", 0, -0.25, 0).castShadow = false;
+    const base = caixa(sc, 24, 0.5, 9, "placa", 0, -0.25, 0);
+    base.castShadow = false;
+    if (placa !== undefined) (base.material as THREE.MeshStandardMaterial).color.setHex(placa);
 
     const g = new THREE.Group();
     sc.add(g);
@@ -107,7 +110,7 @@ export function MaqueteModulo({ tipo }: { tipo: string }) {
       r.dispose();
       r.domElement.remove();
     };
-  }, [tipo]);
+  }, [tipo, placa]);
 
   return <div ref={ref} className="absolute inset-0 cursor-grab active:cursor-grabbing" />;
 }

@@ -70,6 +70,12 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className="dark scroll-smooth" suppressHydrationWarning>
       <head>
+        {/* tema escolhido no site (régua Claro | Escuro), aplicado antes de pintar */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{if(localStorage.getItem('byfust-tema')==='claro')document.documentElement.classList.remove('dark')}catch(e){}",
+          }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

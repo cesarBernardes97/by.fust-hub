@@ -7,16 +7,31 @@ const BLOCOS_URL =
 const GEOTECH_URL =
   process.env.NEXT_PUBLIC_GEOTECH_URL || "https://geotech.byfust.com.br";
 
-export function BridgeHero() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+/**
+ * `capa`: só a ponte e o título, sem os slides dos módulos (página nova, aprovada pelo César em
+ * 06/12/2026). A rolagem cobre 1 tela e a câmera fica no trecho de abertura do trajeto.
+ */
+/** Cores da cena por tema: no claro o fundo segue a moldura do padrão BY (#EEF0F2). */
+const FUNDO = { escuro: { ceu: 0x0B0D10, chao: 0x0e1014 }, claro: { ceu: 0xEEF0F2, chao: 0xD9DDE2 } };
+
+export function BridgeHero({ capa = false, claro = false }: { capa?: boolean; claro?: boolean } = {}) {
+  const corRef = useRef<((claro: boolean) => void) | null>(null);
+  const claroRef = useRef(claro);
+  claroRef.current = claro;
+  const canvasRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const progressRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const scrollSpaceRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    // canvas novo a cada montagem: reaproveitar o mesmo canvas (React em modo estrito monta duas
+    // vezes) dava dois renderers no mesmo contexto WebGL e a cor de fundo se perdia
+    const host = canvasRef.current;
+    if (!host) return;
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText = "display:block;width:100%;height:100%";
+    host.appendChild(canvas);
 
     // ═══ RENDERER ═══
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -31,7 +46,8 @@ export function BridgeHero() {
     const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200);
 
     // Lights
-    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    const amb = new THREE.AmbientLight(0xffffff, 0.35);
+    scene.add(amb);
     const dir = new THREE.DirectionalLight(0xffffff, 0.7);
     dir.position.set(8, 15, 10);
     dir.castShadow = true;
@@ -49,6 +65,15 @@ export function BridgeHero() {
     const matO = new THREE.MeshStandardMaterial({ color: 0xFF8A1F, roughness: 0.5, emissive: 0xFF8A1F, emissiveIntensity: 0.12 });
     const matP = new THREE.MeshStandardMaterial({ color: 0xc0c0c0, roughness: 0.9 });
     const matGnd = new THREE.MeshStandardMaterial({ color: 0x0e1014, roughness: 1 });
+    corRef.current = (c: boolean) => {
+      const f = c ? FUNDO.claro : FUNDO.escuro;
+      // fundo na própria cena: não depende do estado do renderer
+      scene.background = new THREE.Color(f.ceu);
+      (scene.fog as THREE.Fog).color.setHex(f.ceu);
+      matGnd.color.setHex(f.chao);
+      amb.intensity = c ? 2.2 : 0.35;
+    };
+    corRef.current(claroRef.current);
 
     // For highlighting
     const matPilarHi = new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0 });
@@ -220,7 +245,7 @@ export function BridgeHero() {
     }
 
     // ═══ SLIDE VISIBILITY ═══
-    const slides = [
+    const slides = capa ? [{ id:'s1', from:0.00, to:0.30 }] : [
       { id:'s1', from:0.00, to:0.14 },
       { id:'s2', from:0.16, to:0.28 },
       { id:'s3', from:0.30, to:0.48 },
@@ -241,7 +266,8 @@ export function BridgeHero() {
     }, 400));
 
     function onScroll() {
-      scrollP = Math.min(1, window.scrollY / totalScroll);
+      // capa: uma tela só; o conteúdo cobre a ponte ao subir e ela some quando está toda coberta
+      scrollP = Math.min(1, window.scrollY / (capa ? window.innerHeight : totalScroll));
       if (progressRef.current) progressRef.current.style.width = (scrollP * 100) + '%';
       if (hintRef.current) hintRef.current.style.opacity = scrollP > 0.03 ? '0' : '1';
 
@@ -278,7 +304,7 @@ export function BridgeHero() {
       rafId = requestAnimationFrame(animate);
       if (scrollP >= 1) return; // skip render when past scroll section
 
-      const { pos, look } = getCamera(scrollP);
+      const { pos, look } = getCamera(capa ? scrollP * 0.26 : scrollP);
       camera.position.set(pos[0], pos[1], pos[2]);
       camera.lookAt(look[0], look[1], look[2]);
 
@@ -316,8 +342,11 @@ export function BridgeHero() {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       renderer.dispose();
+      canvas.remove();
     };
-  }, []);
+  }, [capa]);
+
+  useEffect(() => { corRef.current?.(claro); }, [claro]);
 
   return (
     <>
@@ -359,7 +388,7 @@ export function BridgeHero() {
         .bh-s-cta h2{font-family:var(--font-syne), sans-serif;font-size:clamp(36px,5vw,64px);font-weight:800;letter-spacing:-.04em;line-height:.92;margin-bottom:12px;color:#fff}
         .bh-s-cta h2 em{font-family:var(--font-bebas), sans-serif;font-style:normal;display:block;margin-top:6px;color:#FF8A1F;letter-spacing:.04em;font-size:1.05em;opacity:.7}
         .bh-s-cta p{font-family:var(--font-mono), monospace;font-size:14px;color:#888;margin-bottom:32px;max-width:380px;margin-left:auto;margin-right:auto;line-height:1.6}
-        .bh-s-cta .bh-cta-btn{font-family:var(--font-syne), sans-serif;background:#FF8A1F;color:#0B0D10;padding:16px 44px;border-radius:9px;font-weight:700;font-size:16px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .2s;pointer-events:auto;text-decoration:none}.bh-s-cta .bh-cta-btn:hover{background:#ff9b2e;transform:translateY(-2px);box-shadow:0 8px 32px rgba(255,138,31,.3)}
+        .bh-s-cta .bh-cta-btn{font-family:var(--font-syne), sans-serif;background:#FF8A1F;color:#0B0D10;padding:16px 44px;border-radius:9px;font-weight:700;font-size:16px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .2s;text-decoration:none}.bh-s-cta .bh-cta-btn:hover{background:#ff9b2e;transform:translateY(-2px);box-shadow:0 8px 32px rgba(255,138,31,.3)}
 
         .bh-scroll-hint{position:fixed;bottom:24px;right:36px;z-index:20;display:flex;flex-direction:column;align-items:center;gap:5px;opacity:0;transition:opacity .5s}
         .bh-scroll-hint.on{opacity:1}
@@ -367,19 +396,31 @@ export function BridgeHero() {
         .bh-scroll-hint .bh-line{width:1px;height:24px;background:linear-gradient(to bottom,#3a3a42,transparent);animation:bh-sp 2s ease infinite}
         @keyframes bh-sp{0%,100%{opacity:.3;transform:scaleY(.5)}50%{opacity:.7;transform:scaleY(1)}}
 
+        .bh-capa .bh-s-hero-inner{max-width:760px}
+        .bh-capa.bh-claro h1{color:#111418;text-shadow:0 2px 30px rgba(238,240,242,.9)}
+        .bh-capa.bh-claro .bh-tag{text-shadow:none}
+        .bh-capa.bh-claro .bh-stats{background:rgba(255,255,255,.82);border:1px solid #D5DAE0}
+        .bh-capa.bh-claro .bh-stat{color:#111418}
+        .bh-capa.bh-claro p{color:#1B2026;font-weight:500;text-shadow:0 1px 16px rgba(238,240,242,1),0 0 40px rgba(238,240,242,.9)}
+        .bh-capa .bh-tag{font-family:var(--font-outfit), sans-serif;letter-spacing:0;text-transform:none;font-size:15px;font-weight:500}
+        .bh-capa h1{font-family:var(--font-outfit), sans-serif;font-weight:600;letter-spacing:-.03em;line-height:1}
+        .bh-capa h1 em{font-family:var(--font-outfit), sans-serif;font-size:1em;letter-spacing:-.03em;margin-top:6px}
+        .bh-capa .bh-stats{border-radius:4px;font-family:var(--font-outfit), sans-serif}
+        .bh-capa .bh-stat{font-family:var(--font-outfit), sans-serif;font-weight:600}
+        .bh-capa p{font-family:var(--font-outfit), sans-serif;font-weight:400}
         .bh-progress{position:fixed;top:0;left:0;height:2px;background:#FF8A1F;z-index:200;transition:width .1s}
       `}</style>
 
-      <div ref={scrollSpaceRef} style={{ height: "700vh", position: "relative", zIndex: 0 }}>
-        <canvas ref={canvasRef} style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 1, pointerEvents: "none" }} />
-        <div ref={progressRef} className="bh-progress" style={{ width: "0%" }} />
+      <div ref={scrollSpaceRef} style={{ height: capa ? "100vh" : "700vh", position: "relative", zIndex: 0 }}>
+        <div ref={canvasRef} style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 1, pointerEvents: "none" }} />
+        {!capa && <div ref={progressRef} className="bh-progress" style={{ width: "0%" }} />}
       </div>
 
       {/* SLIDE 1: Hero */}
-      <div ref={el => { slideRefs.current['s1'] = el; }} className="bh-slide bh-s-hero">
+      <div ref={el => { slideRefs.current['s1'] = el; }} className={`bh-slide bh-s-hero${capa ? " bh-capa" : ""}${claro ? " bh-claro" : ""}`}>
         <div className="bh-s-hero-inner">
           <div className="bh-tag">Estrutural &middot; Geotecnia</div>
-          <h1>Do solo<em>&Agrave; ESTRUTURA.</em></h1>
+          {capa ? <h1>Do solo<em>&agrave; estrutura.</em></h1> : <h1>Do solo<em>&Agrave; ESTRUTURA.</em></h1>}
           <div className="bh-stats">
             <div className="bh-stat"><span>100%</span> na nuvem</div>
             <div className="bh-stat"><span>NBR</span> 6118</div>
